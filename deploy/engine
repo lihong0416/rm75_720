@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+if [ -n "${RM75_DOCKER_HOST:-}" ]; then
+  exec "${RM75_DOCKER_CLI:-docker}" -H "$RM75_DOCKER_HOST" "$@"
+fi
+if [ -S /run/robot720-board.sock ] && [ -x /data/robot720-system/bin/docker ]; then
+  exec /data/robot720-system/bin/docker -H unix:///run/robot720-board.sock "$@"
+fi
+exec docker "$@"

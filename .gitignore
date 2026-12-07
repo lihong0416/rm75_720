@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+/app/real_calibration.json
+/assets/robot.json
+/build/
+/models/
+/state/
+/logs/
+/package/
+/reports/
+/validation/*
+!/validation/npu-latency.json
+!/validation/real-run.json
+!/validation/recorded-plan.json
+!/validation/sunlight-check.json

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Materialize independent dependencies from the validated installation on this Genio.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+seed=${RM75_SEED:-/data/robot720}
+docker_cmd=("$root/deploy/engine")
+mkdir -p "$root"/{models,build,logs,state/ipc,state/firmware/devicetree/base}
+chmod 0770 "$root/state/ipc"
+if ! "${docker_cmd[@]}" image inspect rm75-720/system:1 >/dev/null 2>&1; then
+  fs="$seed/package/rootfs-hardware"
+  [[ -x "$fs/opt/ros/jazzy/lib/moveit_ros_move_group/move_group" ]]
+  tar -C "$fs" -cf - bin lib sbin usr opt/ros etc dev proc sys tmp run |
+      "${docker_cmd[@]}" import - rm75-720/system:1
+fi
+mkdir -p "$root/build"/{python,npu/bin,npu/lib}
+rsync -a --exclude=__pycache__ "$seed/arm/python/" "$root/build/python/"
+rsync -a "$seed/accel/eval/bin/llm_cmdline_tool" "$root/build/npu/bin/"
+rsync -a "$seed/accel/eval/lib/" "$root/build/npu/lib/"
+src="$seed/accel/models/qwen3-1.7b"
+dst="$root/models/qwen3-1.7b"
+mkdir -p "$dst"
+rsync -a "$src/2048c" "$src/tokenizer" "$dst/"
+sed "s|$src/|/models/qwen3-1.7b/|g" "$src/config.yaml" > "$dst/config.yaml.new"
+mv "$dst/config.yaml.new" "$dst/config.yaml"
+install -m 0644 /sys/firmware/devicetree/base/compatible "$root/state/firmware/devicetree/base/compatible"

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Restore the standalone application and its compiled Genio model to an identical board.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd -P)
+dst=${RM75_INSTALL_DIR:-/data/rm75_720}
+[[ "$(uname -m)" == aarch64 && -c /dev/apusys && -f /sys/firmware/devicetree/base/compatible ]] ||
+  { echo '需要具有 APUSYS 驱动的 Genio 720 Ubuntu 板' >&2; exit 1; }
+(cd "$src" && sha256sum -c SHA256SUMS)
+if [[ ! -d "$dst" ]]; then sudo -n install -d -m 0750 -o "$(id -u)" -g "$(id -g)" "$dst"; fi
+mkdir -p "$dst"/{state/ipc,state/firmware/devicetree/base,logs,models}
+exec 9>"$dst/state/run.lock"
+flock -n 9 || { echo '请在本项目当前任务结束后安装' >&2; exit 1; }
+stage=$(mktemp -d "$dst/.install-XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+tar xzf "$src/source.tgz" -C "$stage"
+engine="$stage/deploy/engine"
+"$engine" version >/dev/null
+for name in rm75-720-arm rm75-720-npu rm75-720-template; do
+  if "$engine" inspect "$name" >/dev/null 2>&1; then echo "已有 $name，请先结束该实例" >&2; exit 1; fi
+done
+if [[ -d "$dst/models/qwen3-1.7b" ]]; then
+  (cd "$dst/models" && sha256sum -c "$src/model-files.sha256")
+else
+  mkdir "$stage/models"
+  tar xzf "$src/qwen3-1.7b.tgz" -C "$stage/models"
+  (cd "$stage/models" && sha256sum -c "$src/model-files.sha256")
+  mv "$stage/models/qwen3-1.7b" "$dst/models/"
+  rmdir "$stage/models"
+fi
+"$engine" load -i "$src/agent-arm64.tar.gz"
+"$engine" image inspect rm75-720/agent:1 >/dev/null
+install -m 0644 /sys/firmware/devicetree/base/compatible "$dst/state/firmware/devicetree/base/compatible"
+chmod 0770 "$dst/state/ipc"
+cp -a "$stage/." "$dst/"
+sudo -n apparmor_parser -r "$dst/deploy/neuron.apparmor"
+if [[ ! -e "$HOME/rm75_720" && ! -L "$HOME/rm75_720" ]]; then ln -s "$dst" "$HOME/rm75_720"; fi
+echo "RM75 真机项目已安装到 $dst。运行 cd \"$dst\" && ./run-rm75"

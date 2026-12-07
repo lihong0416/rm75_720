@@ -1,0 +1,11 @@
+{
+  "method": "Two recorded D435 exposures at the same stationary stack",
+  "auto_red_detected": false,
+  "recovered": [
+    "red"
+  ],
+  "native_depth_patch_pixels": 81,
+  "auto_valid_depth_pixels": 0,
+  "short_valid_depth_pixels": 81,
+  "short_depth_mm": 309.0
+}

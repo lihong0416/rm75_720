@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd -P)
+cd "$root"
+case "${1:-}" in -h|--help)
+  echo '用法：./run-rm75 [--speed demo|slow] [--camera-check | --controller-check | --check | --model-check [中文指令 ...] | --air-check | --command 中文指令]'
+  echo '默认启动真机网页。--check 读取相机和机械臂并试算路径；--air-check 实际在空中上移 20 mm 后返回。'
+  exit 0;;
+esac
+exec 9>"$root/state/run.lock"
+flock -n 9 || { echo '已有此项目的 RM75 实例在运行' >&2; exit 1; }
+engine="$root/deploy/engine"
+image=rm75-720/agent:1
+worker=rm75-720-npu
+client=rm75-720-arm
+template=rm75-720-template
+mkdir -p state/ipc state/firmware/devicetree/base logs
+run=$(mktemp -d "$root/logs/run-XXXXXXXX")
+start_npu=false
+start_arm=false
+tmp_created=false
+cleanup() {
+  trap - EXIT INT TERM HUP
+  if "$start_arm"; then "$engine" stop -t 12 "$client" >/dev/null 2>&1 || :; "$engine" rm "$client" >/dev/null 2>&1 || :; fi
+  if "$start_npu"; then "$engine" logs "$worker" >"$run/npu.log" 2>&1 || :; "$engine" rm -f "$worker" >/dev/null 2>&1 || :; fi
+  if "$tmp_created"; then "$engine" rm "$template" >/dev/null 2>&1 || :; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+for name in "$client" "$worker" "$template"; do
+  if "$engine" inspect "$name" >/dev/null 2>&1; then
+    printf '已有容器 %s，请检查其状态。\n' "$name" >&2; exit 1
+  fi
+done
+model_only=false
+for arg in "$@"; do if [[ "$arg" == --model-check || "$arg" == --controller-check ]]; then model_only=true; fi; done
+devices=()
+if ! "$model_only"; then
+  mapfile -t nodes < <(python3 deploy/camera-devices.py)
+  if (( ${#nodes[@]} == 0 )); then echo '720 未检测到标定的腕部 D435。请检查 USB 3 接线。' >&2; exit 1; fi
+  for node in "${nodes[@]}"; do devices+=(--device "$node" --group-add "$(stat -c %g "$node")"); done
+fi
+uid=$(id -u)
+gid=$(id -g)
+if [[ "${1:-}" == --camera-check ]]; then
+  echo "相机检查记录 $run"
+  "$engine" run --rm --name "$client" --label rm75.project="$client" --network none \
+    --user "$uid:$gid" --cap-drop ALL --security-opt no-new-privileges --read-only \
+    --tmpfs /tmp:mode=1777 -v "$run:/runs" "${devices[@]}" "$image" /usr/bin/python3 /app/camera_check.py
+  exit
+fi
+sudo -n apparmor_parser -r deploy/neuron.apparmor
+mount_fw="type=bind,source=$root/state/firmware,target=/sys/firmware,readonly"
+"$engine" create --name "$template" --label rm75.project="$worker" --network none --read-only \
+  --user "0:$gid" --cap-drop ALL --security-opt apparmor=rm75-720-neuron \
+  --device /dev/apusys --device /dev/dma_heap/mtk_mm-uncached --device /dev/dma_heap/system --memory 5g --memory-swap 5g \
+  --mount type=bind,source=/etc/apusys,target=/etc/apusys,readonly --mount "$mount_fw" \
+  -v "$root/models:/models:ro" -v "$root/state/ipc:/ipc" --tmpfs /tmp:rw,nosuid,nodev,mode=1777 \
+  "$image" /usr/bin/python3 -u /app/npu_worker.py >/dev/null
+tmp_created=true
+engine_host=${RM75_DOCKER_HOST:-}
+if [[ -z "$engine_host" ]]; then
+  if [[ -S /run/robot720-board.sock ]]; then engine_host=unix:///run/robot720-board.sock; else engine_host=unix:///var/run/docker.sock; fi
+fi
+python3 deploy/npu-firmware.py "${engine_host#unix://}" "$template" >/dev/null
+start_npu=true
+"$engine" rm "$template" >/dev/null
+tmp_created=false
+"$engine" start "$worker" >/dev/null
+ready=false
+for attempt in {1..60}; do
+  if python3 -c 'import json,socket,sys;s=socket.socket(socket.AF_UNIX);s.settimeout(1);s.connect(sys.argv[1]);s.sendall(b"{}\n");assert json.loads(s.recv(2048))["ready"]' "$root/state/ipc/qwen.sock" 2>/dev/null; then ready=true; break; fi
+  sleep .2
+done
+if ! "$ready"; then "$engine" logs --tail 20 "$worker" >&2; echo 'NPU 服务未就绪' >&2; exit 1; fi
+"$engine" create --name "$client" --label rm75.project="$client" --init --network host \
+  --read-only --user "$uid:$gid" --cap-drop ALL --security-opt no-new-privileges \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777 --shm-size=128m -v "$run:/runs" \
+  -v "$root/state/ipc:/ipc:ro" "${devices[@]}" "$image" \
+  /bin/bash -c 'source /opt/ros/jazzy/setup.bash && exec /usr/bin/python3 -u /app/real.py "$@"' rm75 "$@" >/dev/null
+start_arm=true
+echo "本次日志 $run"
+"$engine" start "$client" >/dev/null
+"$engine" logs -f "$client" 2>&1 | tee "$run/console.log" &
+log_pid=$!
+wait "$log_pid"
+exit "$("$engine" wait "$client")"

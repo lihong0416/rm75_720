@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+cd "$root"
+mkdir -p build/hardware
+wheels=(build/wheels/robotic_arm-1.1.6-py3-none-any.whl build/wheels/pyrealsense2-2.58.4.10922-cp312-cp312-manylinux2014_aarch64.whl)
+for archive in "${wheels[@]}"; do python3 -m zipfile -e "$archive" build/hardware; done
+for dir in app assets web; do rsync -a --delete --exclude=__pycache__ "$dir/" "build/$dir/"; done
+cp deploy/Dockerfile build/Dockerfile
+printf '%s\n' wheels '**/__pycache__' > build/.dockerignore
+deploy/engine build --network none --pull=false -t rm75-720/agent:1 build

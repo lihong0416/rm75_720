@@ -1,0 +1,17 @@
+{
+  "source": "recorded D435 and measured joint snapshot, no robot network",
+  "blocks": [
+    "red",
+    "blue"
+  ],
+  "plan": {
+    "points": 13,
+    "seconds": 1.227,
+    "goal": [
+      0.3860415912154733,
+      -0.017326368863305616,
+      0.15489132215090717
+    ]
+  },
+  "fraction": 1.0
+}

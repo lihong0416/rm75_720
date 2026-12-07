@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+usage() { printf '%s\n' '用法：./connect720 用户名@开发板地址（或设置 RM75_SSH_TARGET）'; }
+case "${1:-}" in -h|--help) usage; exit 0;; esac
+target=${1:-${RM75_SSH_TARGET:-}}
+if (( $# > 1 )) || [[ -z "$target" || "$target" == -* ]]; then usage >&2; exit 2; fi
+
+# OpenSSH expands %C per destination so two boards cannot share a control socket.
+socket="$HOME/.ssh/rm75_720_%C"
+forward=127.0.0.1:18735:127.0.0.1:18735
+mkdir -p -m 0700 "$HOME/.ssh"
+echo '登录后执行 cd ~/rm75_720 && ./run-rm75，电脑浏览器打开 http://127.0.0.1:18735/'
+if check=$(ssh -S "$socket" -O check -- "$target" 2>&1); then
+  pid=${check#*pid=}
+  pid=${pid%%)*}
+  if ! ss -H -ltnp 'sport = :18735' | grep -F "pid=$pid," >/dev/null; then
+    ssh -S "$socket" -O forward -L "$forward" -- "$target"
+  fi
+  exec ssh -S "$socket" -- "$target"
+fi
+exec ssh -M -S "$socket" -o ControlPersist=no -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+  -o ExitOnForwardFailure=yes -L "$forward" -- "$target"

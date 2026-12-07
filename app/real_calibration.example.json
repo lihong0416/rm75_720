@@ -1,0 +1,28 @@
+{
+  "serial": "YOUR_CALIBRATED_D435_SERIAL",
+  "tool": "RMG24D435",
+  "intrinsics": [
+    608.3348388671875,
+    610.162841796875,
+    326.6978454589844,
+    243.80381774902344
+  ],
+  "rotation_vector": [
+    0.025206640977056147,
+    -0.023187346232251216,
+    -1.5366829515262799
+  ],
+  "translation_m": [
+    -0.07788689864497288,
+    0.030993672465275564,
+    -0.14583832745687758
+  ],
+  "grasp_top_minus_tcp_m": -0.03443311272550097,
+  "place_top_minus_tcp_m": -0.06764420214961038,
+  "samples": 163,
+  "table_planes": 175,
+  "heldout_groups": 16,
+  "heldout_points": 36,
+  "heldout_target_p90_m": 0.005253609005453554,
+  "heldout_target_median_m": 0.0032557301536841254
+}

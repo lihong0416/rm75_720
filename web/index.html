@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>RM75 真机控制台</title><link rel="stylesheet" href="/app.css"><script defer src="/app.js"></script></head>
+<body><header><strong>RM75</strong><span>Genio 720</span><span id="status" role="status">正在连接</span></header>
+<main><h1>机械臂真机控制台</h1><div class="columns"><section><h2>中文指令</h2><div id="history" role="log" aria-live="polite"></div>
+<form id="form"><label for="command">输入给机械臂的指令</label><textarea id="command" maxlength="500" rows="3" placeholder="例如，把红块叠到蓝块上"></textarea>
+<div class="examples"><button type="button">查看方块位置</button><button type="button">把红块叠到蓝块上</button><button type="button">把上面的红块取下来放回桌面</button></div>
+<div class="actions"><button type="button" id="stop">停止运动</button><button id="send" disabled>发送指令</button></div></form></section>
+<section><h2>腕部 D435</h2><img id="camera" width="640" height="480" alt="腕部相机实时画面"><p id="device"></p><p id="feedback" role="status"></p></section></div></main></body></html>

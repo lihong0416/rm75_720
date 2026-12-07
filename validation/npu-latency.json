@@ -1,0 +1,56 @@
+[
+  {
+    "text": "查看方块位置",
+    "intent": [
+      "inspect_blocks",
+      {}
+    ],
+    "model": "Qwen3-1.7B",
+    "backend": "MediaTek Genio 720 NPU",
+    "choice": "1",
+    "wall_s": 3.161,
+    "sdk_tokens_per_s": {
+      "Prompt": 254.299,
+      "Generative": 11.6363
+    },
+    "apusys_log_lines": 18
+  },
+  {
+    "text": "把红色方块叠到蓝色方块上",
+    "intent": [
+      "stack_blocks",
+      {
+        "top": "red",
+        "bottom": "blue"
+      }
+    ],
+    "model": "Qwen3-1.7B",
+    "backend": "MediaTek Genio 720 NPU",
+    "choice": "3",
+    "wall_s": 3.13,
+    "sdk_tokens_per_s": {
+      "Prompt": 256.059,
+      "Generative": 11.7627
+    },
+    "apusys_log_lines": 18
+  },
+  {
+    "text": "把上面的红块取下来放回桌面",
+    "intent": [
+      "unstack_block",
+      {
+        "block": "red",
+        "hold": false
+      }
+    ],
+    "model": "Qwen3-1.7B",
+    "backend": "MediaTek Genio 720 NPU",
+    "choice": "5",
+    "wall_s": 3.119,
+    "sdk_tokens_per_s": {
+      "Prompt": 257.191,
+      "Generative": 11.5324
+    },
+    "apusys_log_lines": 18
+  }
+]

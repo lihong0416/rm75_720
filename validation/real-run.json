@@ -1,0 +1,22 @@
+{
+  "board": "MediaTek Genio 720",
+  "usb": "3.2",
+  "stack": {
+    "first_ui_receipt": "未确认；放置后获取现场 RGB-D 静止复核",
+    "top_height_mm": 50.3,
+    "center_xy_mm": 3.5,
+    "elevation_over_blue_mm": 25.9
+  },
+  "unstack": {
+    "reply": "已将红块从蓝块上取下，已确认两个方块分开放在桌面上，夹爪已松开。",
+    "seconds": 36.27,
+    "npu_seconds": 2.991,
+    "separation_mm": 84.6,
+    "heights_mm": {
+      "red": 25.5,
+      "blue": 26.1
+    },
+    "jaw": 1000
+  },
+  "finish": "拆垛后停止项目测试容器"
+}
